@@ -526,7 +526,7 @@ An action can fail for more than one cause, and its callers might handle each ca
 module Posts
   class SendNewsletter < ApplicationAction
     class Error < StandardError; end
-    class RejectedError < Error; end
+    class Rejected < Error; end
     class ServiceError < Error; end
 
     # ...
@@ -535,7 +535,7 @@ module Posts
       response = NewsletterClient.new.create_newsletter(title: post.title, body: post.body)
       post.update!(newsletter_id: response.id)
     rescue NewsletterClient::UnprocessableError => e
-      raise RejectedError, e.message
+      raise Rejected, e.message
     rescue NewsletterClient::Error => e
       raise ServiceError, e.message
     end
@@ -543,7 +543,7 @@ module Posts
 end
 ```
 
-The newsletter service rejects a post it can't send, e.g. one with no title. The user can fix that, so a form rescues `RejectedError` and shows it. When the service itself fails, e.g. it returns a 500 or times out, the user can't fix it. A controller that calls the action rescues `ServiceError` with `rescue_from`, as in [Controllers and Routes: Other services failing](../controllers/#other-services-failing).
+The newsletter service rejects a post it can't send, e.g. one with no title. The user can fix that, so a form rescues `Rejected` and shows it. When the service itself fails, e.g. it returns a 500 or times out, the user can't fix it. A controller that calls the action rescues `ServiceError` with `rescue_from`, as in [Controllers and Routes: Other services failing](../controllers/#other-services-failing).
 
 Raise the class for the service failing, e.g. `ServiceError`, for the client's base error class, e.g. `NewsletterClient::Error`, not a list of its errors. Then every failure of the service, e.g. a server error, a timeout or a refused connection, reaches the controller's handler. Rescue the causes the user can fix first, because Ruby uses the first `rescue` that matches. An error the action doesn't wrap is a bug, so it fails as normal.
 
@@ -557,7 +557,7 @@ You MAY define the error classes once, in a base class for the group. Inherit th
 module Posts
   class NewsletterAction < ApplicationAction
     class Error < StandardError; end
-    class RejectedError < Error; end
+    class Rejected < Error; end
     class ServiceError < Error; end
   end
 end
@@ -572,7 +572,7 @@ module Posts
       response = NewsletterClient.new.create_private_newsletter(title: post.title, body: post.body)
       post.update!(newsletter_id: response.id)
     rescue NewsletterClient::UnprocessableError => e
-      raise RejectedError, e.message
+      raise Rejected, e.message
     rescue NewsletterClient::Error => e
       raise ServiceError, e.message
     end
@@ -580,7 +580,7 @@ module Posts
 end
 ```
 
-Ruby looks up a constant through the superclass, so `Posts::SendPrivateNewsletter::ServiceError` is `Posts::NewsletterAction::ServiceError`. Every action in the group raises the same classes. In a caller, rescue them by the base class's name, e.g. `rescue Posts::NewsletterAction::RejectedError`, so the caller doesn't look like it handles one action alone. A controller then needs one handler for the whole group, as in [Controllers and Routes: Other services failing](../controllers/#other-services-failing).
+Ruby looks up a constant through the superclass, so `Posts::SendPrivateNewsletter::ServiceError` is `Posts::NewsletterAction::ServiceError`. Every action in the group raises the same classes. In a caller, rescue them by the base class's name, e.g. `rescue Posts::NewsletterAction::Rejected`, so the caller doesn't look like it handles one action alone. A controller then needs one handler for the whole group, as in [Controllers and Routes: Other services failing](../controllers/#other-services-failing).
 
 An action that shares its errors SHOULD NOT define error classes. Put every class the group raises in the base class, so you can see every way the group fails in one place, and every action in it fails the same ways.
 
@@ -590,7 +590,7 @@ The base class MAY also hand its actions the service, in a private method that b
 module Posts
   class NewsletterAction < ApplicationAction
     class Error < StandardError; end
-    class RejectedError < Error; end
+    class Rejected < Error; end
     class ServiceError < Error; end
 
     private
@@ -598,7 +598,7 @@ module Posts
     def with_newsletter_client
       yield NewsletterClient.new
     rescue NewsletterClient::UnprocessableError => e
-      raise RejectedError, e.message
+      raise Rejected, e.message
     rescue NewsletterClient::Error => e
       raise ServiceError, e.message
     end

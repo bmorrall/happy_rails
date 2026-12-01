@@ -29,7 +29,7 @@ MUST NOT, SHOULD, SHOULD NOT and MAY are read as described in [BCP 14](https://w
 
 ## Naming
 
-> **TODO:** Describe how you handle this.
+Name an error class after its failure, and end the name in `Error`, e.g. `Posts::SendNewsletter::ServiceError`. You MAY leave out the suffix when the name alone says what went wrong, e.g. `NewsletterClient::NotFound`, `Unauthorized` or `RateLimited`. Keep it when the name without it reads as a thing, e.g. `ServiceError`, not `Service`, or clashes with one of Ruby's names, e.g. `TimeoutError`, not `Timeout`.
 
 ## Only build what's used
 

@@ -21,6 +21,7 @@ Follow these rules for all changes. Area-specific rules are in `.github/instruct
 
 - TODO: State the guiding principles in short imperative sentences, e.g. "Prefer Rails defaults over extra gems."
 - Match the style of the surrounding code.
+- Name an error class after its failure, and end the name in `Error`, e.g. `Posts::SendNewsletter::ServiceError`. You MAY leave out the suffix when the name alone says what went wrong, e.g. `NewsletterClient::NotFound`, `Unauthorized` or `RateLimited`. Keep it when the name without it reads as a thing, e.g. `ServiceError`, not `Service`, or clashes with one of Ruby's names, e.g. `TimeoutError`, not `Timeout`.
 - You MUST NOT add a method, scope, permission, route or option that nothing uses yet, e.g. `PostPolicy#destroy?` when no controller, form, view or decorator checks it.
 
 ## The signed-in user

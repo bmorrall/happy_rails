@@ -568,14 +568,14 @@ When the rescued error holds the URL, e.g. a Faraday error with a response, you 
 
 You SHOULD also record the values that identify the request when the URL or path doesn't show them, e.g. `subdomain:` for a service at `<subdomain>.example.com` when only the path is recorded. Leave out a value the URL or path already shows, e.g. the newsletter's ID in `/newsletters/:id/deliver`.
 
-A service MAY raise a subclass of `Error` for a failure a caller handles on its own. Add one only when a caller needs it. Without it, the failure raises the service's `Error` like any other. Name the subclass after its failure, e.g.:
+A service MAY raise a subclass of `Error` for a failure a caller handles on its own. Add one only when a caller needs it. Without it, the failure raises the service's `Error` like any other. Name the subclass after its failure, as in [Principles: Naming](../principles/#naming). The names below are examples, not names the guide requires. Pick the name that fits the failure, e.g.:
 
 - `UnprocessableError` when the other service rejects the request, e.g. `Faraday::UnprocessableEntityError`. A form can show the reason to the user, as in [Actions: Error handling](../actions/#error-handling).
 - `TimeoutError` when the HTTP library says the request timed out, e.g. `Faraday::TimeoutError`. A controller can answer with a 504, as in [Controllers and Routes: Other services failing](../controllers/#other-services-failing).
-- `UnavailableError` when the other service can't be reached or is down, e.g. `Faraday::ConnectionFailed` or a 503 reply. A controller can answer with a 503, so the client tries again later.
-- `RateLimitedError` when the other service says the app sent too many requests, e.g. `Faraday::TooManyRequestsError`. A job can retry it later. Give it the reply's `Retry-After` value, e.g. `retry_after:`, so the caller knows how long to wait.
-- `UnauthorizedError` when the other service refuses the credentials, e.g. `Faraday::UnauthorizedError` or `Faraday::ForbiddenError`. A retry fails the same way, so a job can mark the `NewsletterServiceIntegration` as broken instead.
-- `NotFoundError` when the other service doesn't have the resource, e.g. `Faraday::ResourceNotFound` for a newsletter deleted on its side, or `Aws::S3::Errors::NoSuchKey`. A job can clear the post's `newsletter_id` instead of failing.
+- `Unavailable` when the other service can't be reached or is down, e.g. `Faraday::ConnectionFailed` or a 503 reply. A controller can answer with a 503, so the client tries again later.
+- `RateLimited` when the other service says the app sent too many requests, e.g. `Faraday::TooManyRequestsError`. A job can retry it later. Give it the reply's `Retry-After` value, e.g. `retry_after:`, so the caller knows how long to wait.
+- `Unauthorized` when the other service refuses the credentials, e.g. `Faraday::UnauthorizedError` or `Faraday::ForbiddenError`. A retry fails the same way, so a job can mark the `NewsletterServiceIntegration` as broken instead.
+- `NotFound` when the other service doesn't have the resource, e.g. `Faraday::ResourceNotFound` for a newsletter deleted on its side, or `Aws::S3::Errors::NoSuchKey`. A job can clear the post's `newsletter_id` instead of failing.
 
 Rescue the library's specific errors before its base error, because Ruby uses the first `rescue` that matches.
 
