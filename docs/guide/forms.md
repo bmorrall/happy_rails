@@ -44,11 +44,11 @@ class ApplicationForm
 end
 ```
 
+You SHOULD NOT put a form in an API's namespace, e.g. `Api::V1`. Share the app's form instead, even when an API controller uses it, e.g. `CreatePostForm` for both `PostsController` and `Api::V1::PostsController`. The app and its APIs then share one set of validations. The exception is an API without a signed-in user, below.
+
 ### Forms without a signed-in user
 
-You SHOULD put every form at the top level and inherit it from `ApplicationForm`, even when an API controller uses it, e.g. `CreatePostForm` for both `PostsController` and `Api::V1::PostsController`. The app and its APIs then share one set of validations.
-
-An API that authenticates without a user, e.g. with a shared token, can't use `ApplicationForm`. It has its own root controller, e.g. `Api::V1::ApiController`. See [Authentication](../controllers/#authentication). Give the forms it needs their own base class, one per root API namespace, named `ApiForm`, e.g. `Api::V1::ApiForm` in `app/forms/api/v1/api_form.rb`. Its forms inherit from it, e.g. `Api::V1::CreatePostForm < ApiForm`. You MUST NOT name it `BaseForm`, for the same reason as [the controller](../controllers/#authentication).
+An API that authenticates without a user, e.g. with a shared token, can't use `ApplicationForm`. It has its own root controller, e.g. `Api::V1::ApiController`. See [Authentication](../controllers/#authentication). Give the forms it needs their own base class, one per root API namespace, named `ApiForm` after its role, like the controller, e.g. `Api::V1::ApiForm` in `app/forms/api/v1/api_form.rb`. Its forms inherit from it, e.g. `Api::V1::CreatePostForm < ApiForm`.
 
 You MUST NOT inherit `ApiForm` from `ApplicationForm`. `ApiForm` includes the same modules, and takes only the params, through `ActiveModel::Model`'s own `initialize`. Its forms leave `current_user` out of their `initialize` and their `super` call. `ApplicationForm` stays for forms that a signed-in user submits, so code that needs the user, e.g. [Pundit's policies](../gems/pundit/#forms), never reaches a form without one.
 
@@ -388,6 +388,45 @@ Pass the `url` to `form_with`. The action's route is a singular `resource`, whic
 <%= form_with model: @publish_post_form, url: post_publication_path(@post) do |form| %>
   <%# ... %>
 <% end %>
+```
+
+When several command forms act on the same resource, they MAY share a base class in the resource's module, named `CommandForm`, e.g. `Posts::CommandForm` in `app/forms/posts/command_form.rb`. It inherits from `ApplicationForm`, takes the resource, keeps it in a private `attr_reader`, and overrides `persisted?` and `new_record?`. Each form then holds only its `model_name` and its work. Put the forms in the same module, so they find the base class by its short name, e.g. `Posts::PublishPostForm < CommandForm`.
+
+Name the base class after the forms it's for, like an action's base class is named after its group, e.g. `Posts::NewsletterAction`. See [Actions: Shared errors](../actions/#shared-errors). Only command forms inherit from it. A nested form, e.g. `Posts::CreateCommentForm`, still inherits from `ApplicationForm`, because it delegates `persisted?` and `new_record?` to its new resource.
+
+```ruby
+module Posts
+  class CommandForm < ApplicationForm
+    def initialize(post, current_user, params = {})
+      @post = post
+      super(current_user, params)
+    end
+
+    def persisted?
+      false
+    end
+
+    def new_record?
+      true
+    end
+
+    private
+
+    attr_reader :post
+  end
+end
+```
+
+```ruby
+module Posts
+  class PublishPostForm < CommandForm
+    def self.model_name
+      ActiveModel::Name.new(self, nil, "Publication")
+    end
+
+    # ...
+  end
+end
 ```
 
 ### Nested forms
