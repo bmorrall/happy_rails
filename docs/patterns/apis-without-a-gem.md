@@ -26,11 +26,17 @@ class NewsletterClient
   # ...
 
   def create_public_newsletter(title:, body:)
-    response = build_connection.post("#{@api_path}/newsletters", { title:, body:, visibility: "public" })
+    response = send_request(:post, "#{@api_path}/newsletters", { title:, body:, visibility: "public" })
     Newsletter.new(id: response.body["id"], status: response.body["status"])
   end
 
   private
+
+  def send_request(http_method, path, data = nil)
+    build_connection.public_send(http_method, path, data)
+  rescue Faraday::Error => e
+    # ...
+  end
 
   def build_connection
     Faraday.new(url: @base_url) do |faraday|
@@ -150,7 +156,7 @@ Write one gateway for each outside API. When more than one service uses the same
 
 ### Errors
 
-Give the gateway its own errors, with the details of the failed call, as in [Services: Errors](../../guide/services/#errors). The service rescues them like a gem's errors, and raises its own errors with the same details. Callers then still rescue only the service's errors, e.g. `NewsletterClient::Error`.
+Give the gateway its own errors, with the details of the failed call, as in [Services: Errors](../../guide/services/#errors). The service rescues them like a gem's errors, in its `handle_errors` method, and raises its own errors with the same details. Callers then still rescue only the service's errors, e.g. `NewsletterClient::Error`.
 
 ### Testing
 

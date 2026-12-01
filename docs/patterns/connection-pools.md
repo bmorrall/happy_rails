@@ -45,7 +45,7 @@ Keep the credentials out of the connection. A connection only needs the host, e.
 
 Keep the pools in a `Concurrent::Map`, keyed by host, and create each one the first time it's needed with `compute_if_absent`. The map creates each pool once, even when threads race to create it, so you don't need a mutex. Make the map a private constant, so only `pool_for` can add or read pools.
 
-Take the pool as the first argument to `initialize`, and make it required. Then each method borrows from `pool`. Build the service with a class method that finds the pool, e.g. `NewsletterClient.default` for the app-wide settings in `config.x`, or `NewsletterClient.for(integration)` for settings saved on a record. The connection settings, e.g. the `base_url`, go only to `pool_for`, and `initialize` takes the settings sent with each request, e.g. the `api_key`. Only the builders call `pool_for`, so keep it private, with the code that builds a pool.
+Take the pool as the first argument to `initialize`, and make it required. Then the method that makes the requests borrows from `pool`, e.g. `send_request`. Build the service with a class method that finds the pool, e.g. `NewsletterClient.default` for the app-wide settings in `config.x`, or `NewsletterClient.for(integration)` for settings saved on a record. The connection settings, e.g. the `base_url`, go only to `pool_for`, and `initialize` takes the settings sent with each request, e.g. the `api_key`. Only the builders call `pool_for`, so keep it private, with the code that builds a pool.
 
 You MUST NOT pass a pool to `new` from outside the service, because a pool for the wrong host would send requests there. Only specs and the service's own class methods pass one, e.g. `described_class.new(test_pool, api_key: "test-key")` in a spec.
 
@@ -91,13 +91,17 @@ class NewsletterClient
   end
 
   def create_newsletter(title:, body:)
+    send_request(:post, "#{api_path}/newsletters", build_newsletter_body(title:, body:))
+  end
+
+  private
+
+  def send_request(http_method, path, data = nil)
     pool.with do |connection|
-      connection.post(
-        "#{api_path}/newsletters",
-        build_newsletter_body(title:, body:),
-        "Authorization" => "Bearer #{api_key}"
-      )
+      connection.public_send(http_method, path, data, "Authorization" => "Bearer #{api_key}")
     end
+  rescue Faraday::Error => e
+    # ...
   end
 end
 ```

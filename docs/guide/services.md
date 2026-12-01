@@ -72,7 +72,7 @@ class NewsletterClient
   private
 
   def find_list_id(name)
-    response = build_connection.get("#{api_path}/lists", name:)
+    response = send_request(:get, "#{api_path}/lists", { name: })
     response.body["lists"].first["id"]
   end
 end
@@ -173,12 +173,12 @@ When the body takes more than a line, build it in a private method on the servic
 ```ruby
 class NewsletterClient
   def create_public_newsletter(title:, body:)
-    response = build_connection.post("#{api_path}/newsletters", build_newsletter_body(title:, body:, visibility: "public"))
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(title:, body:, visibility: "public"))
     # ...
   end
 
   def create_private_newsletter(title:, body:)
-    response = build_connection.post("#{api_path}/newsletters", build_newsletter_body(title:, body:, visibility: "private"))
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(title:, body:, visibility: "private"))
     # ...
   end
 
@@ -217,12 +217,12 @@ class NewsletterClient
   )
 
   def create_public_newsletter(request)
-    response = build_connection.post("#{api_path}/newsletters", build_newsletter_body(request, visibility: "public"))
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(request, visibility: "public"))
     # ...
   end
 
   def create_private_newsletter(request)
-    response = build_connection.post("#{api_path}/newsletters", build_newsletter_body(request, visibility: "private"))
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(request, visibility: "private"))
     # ...
   end
 
@@ -265,7 +265,7 @@ class NewsletterClient
   Newsletter = Data.define(:id, :status)
 
   def create_newsletter(title:, body:)
-    response = build_connection.post("#{api_path}/newsletters", build_newsletter_body(title:, body:))
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(title:, body:))
     Newsletter.new(id: response.body["id"], status: response.body["status"])
   end
 
@@ -515,7 +515,7 @@ Encrypt the secrets on the record, e.g. `encrypts :api_key`. See [Models: Secret
 
 When a service keeps connections open, share them through a connection pool on the service. Build the pool's connections with only the settings a connection needs, e.g. the host, timeouts and SSL options. Send everything else with each request, e.g. API keys and headers. When every connection setting comes from `config.x`, keep one pool in a private constant, e.g. `NewsletterClient::POOL`, and read the settings in its block. When a connection setting comes from a record, keep the pools in a private `Concurrent::Map`, keyed on the connection settings. Find them with a private class method, e.g. `pool_for(base_url:)`, and pass the connection settings only to it.
 
-Take the pool as a required first argument to `initialize`, and borrow from it in each method, e.g. `pool.with { |connection| ... }`. Build the service with a class method that finds the pool, e.g. `NewsletterClient.default` with one pool, `new(POOL, api_key: Rails.application.config.x.newsletter_client.api_key!)`, or `NewsletterClient.for(integration)` (or `for_integration`) with a map of pools, `new(pool_for(base_url: integration.base_url), api_key: integration.api_key)`. You MUST NOT pass a pool to `new` from outside the service, because a pool for the wrong host would send requests there. Only specs and the service's own class methods pass one. You MUST NOT let a pooled connection carry one set of credentials to a service built with another. When the connection itself needs credentials, e.g. a client certificate, include them in the pool's key. See [Patterns: Connection Pools](../../patterns/connection-pools/).
+Take the pool as a required first argument to `initialize`, and borrow from it where the service makes its calls, e.g. `pool.with { |connection| ... }`. Build the service with a class method that finds the pool, e.g. `NewsletterClient.default` with one pool, `new(POOL, api_key: Rails.application.config.x.newsletter_client.api_key!)`, or `NewsletterClient.for(integration)` (or `for_integration`) with a map of pools, `new(pool_for(base_url: integration.base_url), api_key: integration.api_key)`. You MUST NOT pass a pool to `new` from outside the service, because a pool for the wrong host would send requests there. Only specs and the service's own class methods pass one. You MUST NOT let a pooled connection carry one set of credentials to a service built with another. When the connection itself needs credentials, e.g. a client certificate, include them in the pool's key. See [Patterns: Connection Pools](../../patterns/connection-pools/).
 
 ## Kinds of services
 
@@ -552,7 +552,13 @@ Give each service its own errors. Define an `Error` class inside the service. Ca
 
 Rescue the library's or gem's errors inside the service, e.g. `Faraday::Error` in `NewsletterClient` or `Aws::S3::Errors::ServiceError` in `PostBackupBucket`, and raise the service's error instead. Ruby keeps the library's error as the `cause`.
 
-Handle the error in the method that makes the call, even when it is private, e.g. in `find_list_id`. You MUST NOT handle it in another method, e.g. with a `rescue` or a `with_error_handling { ... }` block in `create_public_newsletter`, which calls `find_list_id`. Only the method that makes the call has the values the error records, e.g. the path it sent.
+You SHOULD rescue them in one private method, and SHOULD NOT repeat the `rescue` clauses in each method. The errors the service rescues, and the error each one raises, then sit in one place. A new subclass of `Error` reaches every method at once, and no method can miss one.
+
+With an HTTP library, e.g. Faraday, make every request through one private method, e.g. `send_request(http_method, path, data = nil)`, and rescue the errors there. It has the request method and the path the error records. Each method that makes a request calls it, e.g. `send_request(:post, "#{api_path}/newsletters", body)`.
+
+When the service calls the other system in more than one way, e.g. `put_object` and `delete_object` on `Aws::S3::Client`, no one method makes every call. Rescue the errors in a private `handle_errors` method instead, and wrap each call in its block. Pass it the values the error records, e.g. `handle_errors(operation: :put_object, key:) { client.put_object(bucket:, key:, body:) }`. Only the method that makes the call has them, so wrap the call there.
+
+A service with only one method that makes calls MAY rescue in that method instead, as `PostNotifier` does in [MQTT: Errors](../gems/mqtt/#errors).
 
 Give the error enough to work out what the service tried to send, and how it failed. For an HTTP call, that is the request method, the URL or path, the response status and the response body. For a call through a gem, it is the call the service made, the arguments that identify it, and what the gem's error says, e.g. `operation: :put_object`, `bucket:`, `key:` and `code:` for `PostBackupBucket`. The service is the only code that has them. With Honeybadger, the error adds them to the report. See [Honeybadger: Errors](../gems/honeybadger/#errors).
 
@@ -587,18 +593,29 @@ class NewsletterClient
   class TimeoutError < Error; end
 
   def create_newsletter(title:, body:)
+    response = send_request(:post, "#{api_path}/newsletters", build_newsletter_body(title:, body:))
     # ...
+  end
+
+  def deliver(newsletter_id)
+    send_request(:post, "#{api_path}/newsletters/#{newsletter_id}/deliver")
+  end
+
+  private
+
+  def send_request(http_method, path, data = nil)
+    connection.public_send(http_method, path, data)
   rescue Faraday::UnprocessableEntityError => e
-    raise UnprocessableError.new(e.message, **build_error_details(e))
+    raise UnprocessableError.new(e.message, **build_error_details(e, http_method:, path:))
   rescue Faraday::TimeoutError => e
-    raise TimeoutError.new(e.message, **build_error_details(e))
+    raise TimeoutError.new(e.message, **build_error_details(e, http_method:, path:))
   rescue Faraday::Error => e
-    raise Error.new(e.message, **build_error_details(e))
+    raise Error.new(e.message, **build_error_details(e, http_method:, path:))
   end
 end
 ```
 
-A service that calls a gem records the call it made, with the same arguments it passed to the gem.
+A service that calls a gem in more than one way records the call it made, with the same arguments it passed to the gem.
 
 ```ruby
 class PostBackupBucket
@@ -610,9 +627,24 @@ class PostBackupBucket
 
   def upload(post)
     key = "posts/#{post.id}.json"
-    client.put_object(bucket:, key:, body: post.to_json)
+    handle_errors(operation: :put_object, key:) do
+      client.put_object(bucket:, key:, body: post.to_json)
+    end
+  end
+
+  def delete(post)
+    key = "posts/#{post.id}.json"
+    handle_errors(operation: :delete_object, key:) do
+      client.delete_object(bucket:, key:)
+    end
+  end
+
+  private
+
+  def handle_errors(operation:, key:)
+    yield
   rescue Aws::S3::Errors::ServiceError => e
-    raise Error.new(e.message, operation: :put_object, bucket:, key:, code: e.code)
+    raise Error.new(e.message, operation:, bucket:, key:, code: e.code)
   end
 end
 ```
