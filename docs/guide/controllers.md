@@ -188,6 +188,30 @@ end
 
 When a list shows a value for each record, read them all in one call, e.g. `NewsletterClient#fetch_all_stats`. You SHOULD give the view a helper method that looks up one record's value, e.g. `newsletter_stats_for(post)`. The template then doesn't need to know the keys. You MUST NOT make one request for each record.
 
+When a response includes a service's reply, in any format, build the response from the fields the client needs, in a serialiser or inline, e.g. with `render json:`. You MUST NOT render the reply as it is, e.g. `render json: newsletter_stats`, `render xml: newsletter_stats` or `newsletter_stats.to_h`. The reply takes its shape from the other service's API. Rendered as it is, every field reaches your client, including the other service's own IDs, and a change to that API changes yours.
+
+```ruby
+module Api
+  module V1
+    class PostsController < ApiController
+      # GET /api/v1/posts/:id
+      def show
+        newsletter_stats = fetch_newsletter_stats(@post)
+
+        render json: { id: @post.id, title: @post.title, open_rate: newsletter_stats&.open_rate }
+      end
+
+      # ...
+    end
+  end
+end
+```
+
+```ruby
+# Don't do this
+render json: { id: @post.id, title: @post.title, newsletter_stats: }
+```
+
 See [Patterns: Values from Services](../../patterns/values-from-services/) for examples and other options.
 
 ## Success and failure
