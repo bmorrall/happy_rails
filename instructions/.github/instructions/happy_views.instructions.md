@@ -1,5 +1,5 @@
 ---
-applyTo: "app/views/**/*,app/helpers/**/*.rb,app/javascript/**/*"
+applyTo: "app/views/**/*,app/components/**,app/helpers/**/*.rb,app/javascript/**/*"
 ---
 
 # Views and frontend

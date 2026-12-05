@@ -50,7 +50,7 @@ The area files are:
 | `happy_services.instructions.md` | `app/services/**`, `app/forms/**`, `app/controllers/**`, `app/jobs/**` |
 | `happy_jobs.instructions.md` | `app/jobs/**`, `lib/tasks/**` |
 | `happy_controllers.instructions.md` | `app/controllers/**`, `config/routes.rb` |
-| `happy_views.instructions.md` | `app/views/**`, `app/helpers/**`, `app/javascript/**` |
+| `happy_views.instructions.md` | `app/views/**`, `app/components/**`, `app/helpers/**`, `app/javascript/**` |
 | `happy_mailers.instructions.md` | `app/mailers/**`, `app/views/*_mailer/**` |
 
 [Code Style](../guide/code-style/) has its own file. It holds my style preferences, not Happy Rails conventions. If your app has its own style, delete it, and `happy_rspec_style.instructions.md` with it:
