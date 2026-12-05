@@ -156,6 +156,31 @@ You MUST NOT format the value in place, e.g. with `l` or `strftime`, even when i
 <p>Featured: <%= @post.featured? ? "Yes" : "No" %></p>
 ```
 
+A helper works from its arguments, Rails' own view helpers and the other helpers in `app/helpers`. Give a default as a value in the helper, or have the caller pass it in.
+
+```ruby
+# app/helpers/placeholders_helper.rb
+module PlaceholdersHelper
+  def placeholder_tag(text: "None")
+    tag.span(text, class: "text-muted")
+  end
+end
+```
+
+You MUST NOT call a method that the code using the helper has to implement, e.g. a method each controller defines with `helper_method`, or one another module has to override. This includes the default of a keyword argument.
+
+```ruby
+# app/helpers/placeholders_helper.rb
+# Don't do this
+module PlaceholdersHelper
+  def placeholder_tag(text: default_placeholder)
+    tag.span(text, class: "text-muted")
+  end
+end
+```
+
+Rails includes every helper in every view, so the helper can be called where the method isn't defined, e.g. in a mailer view or another controller's page. It then raises `NameError`, and only when that line runs. The helper spec also has to define the method before it can call the helper, so the spec hides what the helper needs.
+
 When a view needs a value from a [service for the app's own work](../services/#kinds-of-services), call the service in a helper, e.g. `markdown_tag` calls `MarkdownRenderer`. Templates, decorators and components then call the helper, not the service. Every page shows the value the same way, and the helper spec covers it.
 
 You MUST NOT call a [service for another system](../services/#kinds-of-services) in a helper, e.g. `NewsletterClient`. The view would then decide when the request is made, and an error from the other service would stop the page halfway through rendering. Read the value in the controller instead. See [Controllers and Routes: Values from services](../controllers/#values-from-services).
