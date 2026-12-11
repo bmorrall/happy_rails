@@ -36,8 +36,6 @@ Use a concern to group the code for one feature, when it could be shared with ot
 
 Put a shared concern in the `concerns/` directory of the classes that include it, e.g. `app/models/concerns/`, `app/controllers/concerns/`, `app/forms/concerns/` or `app/actions/concerns/`. Rails loads every `app/*/concerns/` directory as a root, so a concern there has no `Concerns::` namespace, e.g. `ValidatedCallable` in `app/actions/concerns/validated_callable.rb`. If only one class uses the code, write it in a `concerning` block in that class instead. It stays grouped and easy to remove, without a separate file.
 
-A shared concern MUST NOT read the instance variables of the classes that include it, e.g. `@record` in a controller. It can't know which class includes it, or whether that class has set them yet. Call a method instead, e.g. `current_user` in [`PunditPolicies`](../gems/pundit/#forms), or pass the value in. A concern MAY keep its own instance variables, e.g. to memoise a value it works out.
-
 ```ruby
 class Post < ApplicationRecord
   concerning :Publishing do
@@ -52,6 +50,14 @@ class Post < ApplicationRecord
   end
 end
 ```
+
+A shared concern MUST NOT read the instance variables of the classes that include it, e.g. `@record` in a controller. It can't know which class includes it, or whether that class has set them yet. Call a method instead, e.g. `current_user` in [`PunditPolicies`](../gems/pundit/#forms), or pass the value in. A concern MAY keep its own instance variables, e.g. to memoise a value it works out.
+
+A shared concern MUST NOT call a method that each class including it has to write. Define the method in the concern, and return a default from it, e.g. `after_not_authorized_error_path` returns `root_path` in [`PunditAuthorization`](#gem-setup). A class that needs a different value overrides it. Without the default, a class that forgets the method only fails when the code that calls it runs, e.g. when an error is rescued. A reader also sees every method a class can override in the concern itself.
+
+A shared concern MAY call a method that a base class or a gem provides, e.g. `current_user` from Devise, or `devise_controller?` in `PunditAuthorization`. No class has to write it, so the concern doesn't need a default. A default would also hide the real method. You MUST NOT include such a concern in a class that doesn't have the method. It would fail only when the concern calls it.
+
+You SHOULD include a shared concern only in the classes that need it. A class that doesn't use it would still get its methods and callbacks. Include a concern in a base class when every class that inherits from it needs it, e.g. [gem setup](#gem-setup) in `ApplicationController`. Also include it in a base class when the base class overrides the concern's methods for the classes that inherit from it, e.g. an `after_` path method that returns `post_path(@post)`. Each class would otherwise have to repeat the override. See [Controllers and Routes: Other services failing](../controllers/#other-services-failing). You MAY also include it in a base class when nearly every class that inherits from it needs it, e.g. ten nested controllers use it and one doesn't. One `include` is then easier to keep than ten.
 
 ### Gem setup
 
