@@ -53,7 +53,36 @@ end
 
 A shared concern MUST NOT read the instance variables of the classes that include it, e.g. `@record` in a controller. It can't know which class includes it, or whether that class has set them yet. Call a method instead, e.g. `current_user` in [`PunditPolicies`](../gems/pundit/#forms), or pass the value in. A concern MAY keep its own instance variables, e.g. to memoise a value it works out.
 
-A shared concern MUST NOT call a method that each class including it has to write. Define the method in the concern, and return a default from it, e.g. `after_not_authorized_error_path` returns `root_path` in [`PunditAuthorization`](#gem-setup). A class that needs a different value overrides it. Without the default, a class that forgets the method only fails when the code that calls it runs, e.g. when an error is rescued. A reader also sees every method a class can override in the concern itself.
+A shared concern MUST NOT call a method that each class including it has to write, unless the concern defines that method too. A reader then sees every method the concern depends on in the concern itself.
+
+When there's a sensible default, return it from the method, e.g. `after_not_authorized_error_path` returns `root_path` in [`PunditAuthorization`](#gem-setup). A class that needs a different value overrides it.
+
+When each class has to provide its own, raise `NotImplementedError` from the method, and say what it has to return. A class that forgets it then fails with an error that names the method, not a `NoMethodError` from somewhere inside the concern. A `PostLinks` decorator concern calls `post`, and each decorator that includes it provides `post` in its own way, e.g. with `decorates_association :post`, or a method of its own. A class's own methods come before an included module's, so its `post` always wins over the concern's.
+
+```ruby
+# app/decorators/concerns/post_links.rb
+module PostLinks
+  extend ActiveSupport::Concern
+
+  def post_link
+    post.link
+  end
+
+  def post
+    raise NotImplementedError, "#{self.class.name} must define #post, returning a decorated Post"
+  end
+end
+```
+
+```ruby
+class CommentDecorator < ApplicationDecorator
+  include PostLinks
+
+  ### Post ###
+
+  decorates_association :post
+end
+```
 
 A shared concern MAY call a method that a base class or a gem provides, e.g. `current_user` from Devise, or `devise_controller?` in `PunditAuthorization`. No class has to write it, so the concern doesn't need a default. A default would also hide the real method. You MUST NOT include such a concern in a class that doesn't have the method. It would fail only when the concern calls it.
 
