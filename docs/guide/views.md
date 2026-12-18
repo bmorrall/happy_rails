@@ -10,9 +10,24 @@ How pages are rendered and made interactive.
 
 ## Templates and partials
 
-Keep templates and partials simple. A template only outputs values and renders other parts of the page, with at most a simple `if` to show or hide part of it, or an `each` to repeat part of it for a list. Choosing between values or formatting them is more than that. Move it, and anything more complex, into a component, a decorator or a helper.
+Keep templates and partials simple. A template only outputs values and renders other parts of the page. It can use `if`, `elsif` and `else` to choose which section to show, and `each` to repeat a section for a list.
+
+A value is different. A template can pick between two values with a simple `if` and `else`. When it needs more branches or more conditions, or has to format the value, move that into a component, a decorator or a helper.
 
 Logic in a template can only be tested through a request spec, which is slow and checks the whole page. A component, decorator or helper has its own spec, so each case is quick to test on its own. The template then reads like the page it renders.
+
+```erb
+<%# app/views/posts/show.html.erb %>
+<% if @post.published? %>
+  <%= render "posts/comments", post: @post %>
+<% elsif @post.submitted? %>
+  <%= render "posts/review", post: @post %>
+<% else %>
+  <p>Comments open when the post is published.</p>
+<% end %>
+```
+
+When a single value needs more branches, move them into a helper.
 
 ```erb
 <%# app/views/posts/show.html.erb %>
@@ -25,6 +40,8 @@ module PostsHelper
   def post_status(post)
     if post.published?
       safe_join(["Published", date_tag(post.published_at)], " ")
+    elsif post.submitted?
+      "In review"
     else
       "Draft"
     end
@@ -39,7 +56,9 @@ You MUST NOT write the same logic in the template.
 <h1><%= @post.title %></h1>
 <p>
   <% if @post.published? %>
-    Published <%= l(@post.published_at.to_date, format: :long) %>
+    Published <%= date_tag(@post.published_at) %>
+  <% elsif @post.submitted? %>
+    In review
   <% else %>
     Draft
   <% end %>
